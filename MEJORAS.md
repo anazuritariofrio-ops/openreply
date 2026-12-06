@@ -115,3 +115,25 @@ nuevos, repetir los cambios marcados con `MEJORA (MEJORAS.md)`, ejecutar
 **Importante al actualizar OpenReply**: el worker de Oracle también usa esta
 mejora (es quien manda las preguntas), así que después de reaplicarla hay que
 reiniciarlo, no solo Vercel.
+
+---
+
+## Arreglo — Botones del mensaje de apertura y de "seguir"
+
+**Problema**: al pulsar un botón (por ejemplo "QUIERO LA PLANTILLA" o
+"Siguiendo") no pasaba nada. OpenReply solo pedía a Instagram los avisos de
+`comments` y `messages`, y los toques de botón llegan en otro aviso
+(`messaging_postbacks`).
+
+**Arreglo**
+
+- En Meta (developers.facebook.com → tu app → Casos de uso → API de
+  Instagram → API setup with Unified login → 3. Configurar webhooks) se
+  activaron `messaging_postbacks` (y opcionalmente `messaging_seen`).
+- En la cuenta de Instagram se activaron los mismos avisos (2026-12-06).
+- `lib/meta/client.ts` — al conectar una cuenta ahora pide `comments`,
+  `messages`, `messaging_postbacks` y `messaging_seen`, para que no se pierda
+  si un día vuelves a conectar la cuenta.
+
+**Al actualizar OpenReply**: comprobar si el original ya pide
+`messaging_postbacks`; si no, repetir el cambio en `lib/meta/client.ts`.

@@ -970,7 +970,15 @@ export async function subscribeInstagramAccountToWebhooks(
         Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
-        subscribed_fields: ["comments", "messages"],
+        // MEJORA (MEJORAS.md): without messaging_postbacks a tap on an
+        // opening-DM or follow button never reaches us, and without
+        // messaging_seen the "read but didn't tap" fallback never runs.
+        subscribed_fields: [
+          "comments",
+          "messages",
+          "messaging_postbacks",
+          "messaging_seen",
+        ],
       }),
     }
   );
