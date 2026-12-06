@@ -482,5 +482,19 @@
   "No contacts yet": "Todavía no hay contactos",
   "No contacts match your search": "Ningún contacto coincide con tu búsqueda",
   "Everyone who commented a keyword or DMed one of your campaigns. Turn off \"save these people in Contacts\" in a campaign to leave it out.": "Todas las personas que comentaron una palabra clave o escribieron por DM a una de tus campañas. Desactiva \"guardar a estas personas en Contactos\" en una campaña para dejarla fuera.",
-  "save these people in Contacts": "guardar a estas personas en Contactos"
+  "save these people in Contacts": "guardar a estas personas en Contactos",
+  "ask questions to collect data": "hacer preguntas para recoger datos",
+  "Instagram rules: the first question goes at the end of the first DM (or right after the link, if they tapped a button or wrote to you). Each next question is sent only when they answer. If they don't answer within 24 hours the conversation closes, and what they write later is not taken as an answer.": "Normas de Instagram: la primera pregunta va al final del primer DM (o justo después del enlace, si la persona pulsó un botón o te escribió). Cada pregunta siguiente se envía solo cuando responde. Si no responde en 24 horas, la conversación se cierra y lo que escriba después no se toma como respuesta.",
+  "What's your name?": "¿Cómo te llamas?",
+  "Write the question": "Escribe la pregunta",
+  "Remove question": "Quitar pregunta",
+  "+ Add a question": "+ Añadir una pregunta",
+  "Message after the last answer (optional)": "Mensaje después de la última respuesta (opcional)",
+  "Thank you! I'll get back to you soon 💛": "¡Gracias! Te escribo pronto 💛",
+  "Answers appear in Contacts and in the Excel file.": "Las respuestas aparecen en Contactos y en el Excel.",
+  "Answers": "Respuestas",
+  "Questions": "Preguntas",
+  "Answering": "Respondiendo",
+  "Completed": "Completadas",
+  "Closed after 24h": "Cerrada a las 24 h"
 }

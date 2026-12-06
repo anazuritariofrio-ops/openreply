@@ -42,6 +42,18 @@ const {
     operationalEvent: {
       create: vi.fn(),
     },
+    // MEJORA (MEJORAS.md): no open question conversation unless a test sets one.
+    questionConversation: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+      upsert: vi.fn(),
+    },
+    questionAnswer: {
+      findFirst: vi.fn(),
+      upsert: vi.fn(),
+    },
   },
   mockSendPrivateReply: vi.fn(),
   mockSendPrivateReplyWithLinkButton: vi.fn(),
@@ -2166,4 +2178,125 @@ it("retains the public reply claim if sending succeeded but its log write failed
   await process({ ...createMockJob(), id: "next-poll" });
   expect(sendCommentReply).toHaveBeenCalledTimes(1);
   expect(mockSendPrivateReply).toHaveBeenCalledTimes(1);
+});
+
+// MEJORA (MEJORAS.md): per-campaign questions.
+describe("DM Worker — campaign questions", () => {
+  const withQuestions = {
+    ...mockAutomation,
+    questionsEnabled: true,
+    questions: ["What's your name, {username}?", "Which city?"],
+    questionsThanksMessage: "Thanks!",
+  };
+
+  it("puts the first question inside the comment's private reply", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([withQuestions]);
+    mockPrisma.questionConversation.findUnique.mockResolvedValue(null);
+
+    await getProcessor()(createMockJob());
+
+    expect(mockSendPrivateReply).toHaveBeenCalledWith(
+      META_AUTH,
+      "ig_456",
+      "comment_555",
+      "Hey commenter_user! Here is the link: https://example.com\n\nWhat's your name, commenter_user?"
+    );
+    expect(mockSendPrivateReply).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.questionConversation.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          automationId: "auto_789",
+          commenterId: "commenter_999",
+          step: 0,
+          status: "OPEN",
+        }),
+      })
+    );
+  });
+
+  it("does not ask again someone who already answered everything", async () => {
+    mockPrisma.automation.findMany.mockResolvedValue([withQuestions]);
+    mockPrisma.questionConversation.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      expiresAt: new Date(),
+    });
+
+    await getProcessor()(createMockJob());
+
+    expect(mockSendPrivateReply).toHaveBeenCalledWith(
+      META_AUTH,
+      "ig_456",
+      "comment_555",
+      "Hey commenter_user! Here is the link: https://example.com"
+    );
+    expect(mockPrisma.questionConversation.upsert).not.toHaveBeenCalled();
+  });
+
+  it("answers a reply with the next question and skips keyword campaigns", async () => {
+    mockPrisma.questionAnswer.findFirst.mockResolvedValue(null);
+    mockPrisma.questionConversation.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.questionConversation.findFirst.mockResolvedValue({
+      id: "conv_1",
+      automationId: "auto_789",
+      step: 0,
+      automation: {
+        questionsEnabled: true,
+        questions: withQuestions.questions,
+        questionsThanksMessage: "Thanks!",
+      },
+    });
+    mockPrisma.automation.findFirst.mockResolvedValue(withQuestions);
+
+    await getProcessor()({
+      name: "process-message",
+      data: {
+        instagramAccountId: "ig_456",
+        messageId: "mid_answer",
+        messageText: "Maria LINK",
+        senderId: "commenter_999",
+      },
+      id: "message_job_002",
+      attemptsMade: 0,
+    });
+
+    expect(mockPrisma.questionAnswer.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ questionIndex: 0, answer: "Maria LINK" }),
+      })
+    );
+    expect(mockSendDirectMessage).toHaveBeenCalledWith(
+      META_AUTH,
+      "ig_456",
+      "commenter_999",
+      "Which city?"
+    );
+    // The answer contains a keyword, but it is not a new trigger.
+    expect(mockPrisma.automation.findMany).not.toHaveBeenCalled();
+  });
+
+  it("treats a message after the 24 hours as a normal message", async () => {
+    mockPrisma.questionAnswer.findFirst.mockResolvedValue(null);
+    mockPrisma.questionConversation.updateMany.mockResolvedValue({ count: 1 });
+    // Nothing open once expired conversations are closed.
+    mockPrisma.questionConversation.findFirst.mockResolvedValue(null);
+    mockPrisma.automation.findMany.mockResolvedValue([]);
+
+    await getProcessor()({
+      name: "process-message",
+      data: {
+        instagramAccountId: "ig_456",
+        messageId: "mid_late",
+        messageText: "Maria",
+        senderId: "commenter_999",
+      },
+      id: "message_job_003",
+      attemptsMade: 0,
+    });
+
+    expect(mockPrisma.questionConversation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "EXPIRED" } })
+    );
+    expect(mockPrisma.questionAnswer.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.automation.findMany).toHaveBeenCalled();
+  });
 });

@@ -62,6 +62,15 @@ import {
 } from "@/lib/tracking/message";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { hashRecipientId } from "@/lib/tracking/server";
+// MEJORA (MEJORAS.md): per-campaign questions.
+import {
+  activeQuestions,
+  appendQuestion,
+  openConversation,
+  recordAnswer,
+  shouldStartQuestions,
+  type QuestionCampaign,
+} from "@/lib/questions/conversation";
 
 import { ZernioApiError } from "@/lib/zernio/client";
 
@@ -298,6 +307,86 @@ async function sendRevealDirectMessage({
   }
 }
 
+
+/**
+ * MEJORA (MEJORAS.md): after the link reached someone who tapped a button or
+ * wrote to us (so the 24-hour window is open), send the campaign's first
+ * question. Best-effort: a failure here never turns the delivered link into
+ * a failure.
+ */
+async function askFirstQuestion({
+  accessToken,
+  automation,
+  userId,
+  commenterName,
+}: {
+  accessToken: InstagramContext;
+  automation: QuestionCampaign & { instagramAccount: { instagramId: string } };
+  userId: string;
+  commenterName: string | null;
+}): Promise<void> {
+  try {
+    if (!(await shouldStartQuestions(automation, userId))) return;
+    const question = activeQuestions(automation)[0];
+    await sendDirectMessage({
+      context: accessToken,
+      instagramAccountId: automation.instagramAccount.instagramId,
+      userId,
+      message: renderMessageWithoutLink({ message: question, commenterName }) || question,
+    });
+    await openConversation(automation, userId, commenterName);
+  } catch (error) {
+    console.error("[DM Worker] Failed to send the first question:", formatError(error));
+  }
+}
+
+/**
+ * MEJORA (MEJORAS.md): an inbound DM that answers an open conversation gets
+ * the next question (or the thank-you) and is not matched against keywords.
+ * Returns true when the message was taken as an answer.
+ */
+async function handleQuestionAnswer(job: Job<ProcessMessageJob>): Promise<boolean> {
+  const { instagramAccountId, messageId, messageText, senderId, accountConnectionId } = job.data;
+  const outcome = await recordAnswer({
+    instagramId: instagramAccountId,
+    accountConnectionId,
+    senderId,
+    messageId,
+    text: messageText,
+  });
+  if (outcome.kind === "none") return false;
+  if (outcome.kind === "duplicate") return true;
+
+  const reply = outcome.kind === "next" ? outcome.question : outcome.thanksMessage;
+  if (!reply) return true;
+
+  const automation = await prisma.automation.findFirst({
+    where: { id: outcome.automationId, ...connectionScope(job.data) },
+    include: { instagramAccount: true },
+  });
+  if (!automation || !hasInstagramCredentials(automation.instagramAccount)) return true;
+
+  try {
+    const accessToken = await createInstagramContext(
+      automation.instagramAccount,
+      `${job.id}:${automation.id}:question`
+    );
+    const commenterName = await resolveRecipientName({
+      context: accessToken,
+      workspaceId: automation.workspaceId,
+      recipientId: senderId,
+    });
+    await sendDirectMessage({
+      context: accessToken,
+      instagramAccountId: automation.instagramAccount.instagramId,
+      userId: senderId,
+      message: renderMessageWithoutLink({ message: reply, commenterName }) || reply,
+    });
+  } catch (error) {
+    console.error("[DM Worker] Failed to send the next question:", formatError(error));
+  }
+  return true;
+}
 
 function connectionScope(data: DmQueueJob) {
   return data.accountConnectionId ? { instagramAccountId: data.accountConnectionId } : {};
@@ -739,6 +828,22 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       await releaseWorkspaceDMReservation(automation.workspaceId, usage.periodStart);
       continue;
     }
+    // MEJORA (MEJORAS.md): this private reply is the only message allowed
+    // until the person writes back, so the first question rides inside it.
+    let firstQuestion: string | null = null;
+    if (!useOpeningDm && !sendFollowPrompt) {
+      try {
+        if (await shouldStartQuestions(automation, commenterId)) {
+          const question = activeQuestions(automation)[0];
+          firstQuestion = renderMessageWithoutLink({ message: question, commenterName }) || question;
+        }
+      } catch (questionError) {
+        console.error("[DM Worker] Questions check failed:", formatError(questionError));
+      }
+    }
+    const withQuestion = (text: string) =>
+      firstQuestion ? appendQuestion(text, firstQuestion) : text;
+
     let delivered = false;
     try {
       if (useOpeningDm) {
@@ -792,7 +897,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
             context: accessToken,
             instagramAccountId: automation.instagramAccount.instagramId,
             commentId: commentId,
-            text: bodyText,
+            text: withQuestion(bodyText),
             buttons: buttons,
             postId: mediaId,
           });
@@ -818,7 +923,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
               context: accessToken,
               instagramAccountId: automation.instagramAccount.instagramId,
               commentId: commentId,
-              message: fallbackMessage,
+              message: withQuestion(fallbackMessage),
               postId: mediaId,
             });
           } catch (fallbackError) {
@@ -836,12 +941,21 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           context: accessToken,
           instagramAccountId: automation.instagramAccount.instagramId,
           commentId: commentId,
-          message: dmMessage,
+          message: withQuestion(dmMessage),
           postId: mediaId,
         });
       }
 
       delivered = true;
+      if (firstQuestion) {
+        await openConversation(automation, commenterId, commenterName ?? null).catch(
+          (questionError) =>
+            console.error(
+              "[DM Worker] Failed to open the questions conversation:",
+              formatError(questionError)
+            )
+        );
+      }
       await prisma.dmLog.update({
         where: {
           automationId_commentId: {
@@ -1345,6 +1459,8 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
       },
       update: { status: "SENT", dmSentAt: new Date(), errorMessage: null },
     });
+    // MEJORA (MEJORAS.md): the tap opened the conversation, so ask now.
+    await askFirstQuestion({ accessToken, automation, userId, commenterName });
   } catch (originalError) {
     const error = classifySendError(originalError);
     if (isConfirmedSendRejection(error)) await releaseWorkspaceDMReservation(
@@ -1457,6 +1573,9 @@ async function processFollowUp(job: Job<ProcessFollowUpJob>): Promise<void> {
  */
 async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
   const { instagramAccountId, messageId, messageText, senderId } = job.data;
+
+  // MEJORA (MEJORAS.md): an answer to a campaign question is not a keyword.
+  if (await handleQuestionAnswer(job)) return;
 
   const automations = await prisma.automation.findMany({
     where: {
@@ -1638,6 +1757,14 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
           userId: senderId,
           commenterName: commenterName,
           context: "message trigger",
+        });
+
+        // MEJORA (MEJORAS.md): they wrote to us, so the window is open.
+        await askFirstQuestion({
+          accessToken,
+          automation,
+          userId: senderId,
+          commenterName,
         });
 
         // The link has been delivered, so the appreciation follow-up applies

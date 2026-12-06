@@ -23,6 +23,8 @@ interface Contact {
   keywords: string[];
   lastMessage: string;
   linkClicks: number;
+  answers: { campaign: string; question: string; answer: string }[];
+  questionStatus: "answering" | "completed" | "closed" | null;
 }
 
 interface Pagination {
@@ -154,12 +156,13 @@ export default function ContactsPage() {
 
       <div className="panel rounded overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
+          <table className="w-full min-w-[1100px] text-sm">
             <thead>
               <tr className="border-b border-border text-left">
                 <th className={TH}>{t("Username")}</th>
                 <th className={TH}>{t("Campaigns")}</th>
                 <th className={TH}>{t("Last message")}</th>
+                <th className={TH}>{t("Answers")}</th>
                 <th className={TH}>{t("Interactions")}</th>
                 <th className={TH}>{t("DMs sent")}</th>
                 <th className={TH}>{t("Link clicks")}</th>
@@ -171,14 +174,14 @@ export default function ContactsPage() {
               {loading &&
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={8} className={TD}>
+                    <td colSpan={9} className={TD}>
                       <div className="h-4 bg-surface-hover rounded" />
                     </td>
                   </tr>
                 ))}
               {!loading && contacts.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-muted sm:px-6">
+                  <td colSpan={9} className="px-4 py-12 text-center text-muted sm:px-6">
                     {search ? t("No contacts match your search") : t("No contacts yet")}
                   </td>
                 </tr>
@@ -220,6 +223,23 @@ export default function ContactsPage() {
                     </td>
                     <td className={`${TD} max-w-[240px]`}>
                       <span className="text-muted truncate block">{c.lastMessage}</span>
+                    </td>
+                    <td className={`${TD} max-w-[320px] align-top`}>
+                      {c.answers.map((a, i) => (
+                        <span key={i} className="block text-xs text-muted">
+                          <span className="text-foreground">{a.question}</span>{" "}
+                          {a.answer}
+                        </span>
+                      ))}
+                      {c.questionStatus && (
+                        <span className="mt-1 block text-xs text-muted italic">
+                          {c.questionStatus === "answering"
+                            ? t("Answering")
+                            : c.questionStatus === "completed"
+                              ? t("Completed")
+                              : t("Closed after 24h")}
+                        </span>
+                      )}
                     </td>
                     <td className={`${TD} text-muted`}>{c.interactions}</td>
                     <td className={`${TD} text-muted`}>{c.messagesSent}</td>

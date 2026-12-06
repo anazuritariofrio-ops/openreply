@@ -40,6 +40,11 @@ export async function GET(request: NextRequest) {
     keywords: t("Keywords"),
     lastMessage: t("Last message"),
     instagramUserId: t("Instagram user ID"),
+    // MEJORA 2 (MEJORAS.md)
+    questionStatus: t("Questions"),
+    statusAnswering: t("Answering"),
+    statusCompleted: t("Completed"),
+    statusClosed: t("Closed after 24h"),
   });
 
   const date = new Date().toISOString().slice(0, 10);

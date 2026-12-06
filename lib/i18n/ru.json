@@ -482,5 +482,19 @@
   "No contacts yet": "Контактов пока нет",
   "No contacts match your search": "Нет контактов по вашему запросу",
   "Everyone who commented a keyword or DMed one of your campaigns. Turn off \"save these people in Contacts\" in a campaign to leave it out.": "Все, кто оставил ключевое слово в комментарии или написал в директ одной из ваших кампаний. Отключите «сохранять этих людей в Контактах» в кампании, чтобы исключить её.",
-  "save these people in Contacts": "сохранять этих людей в Контактах"
+  "save these people in Contacts": "сохранять этих людей в Контактах",
+  "ask questions to collect data": "задавать вопросы для сбора данных",
+  "Instagram rules: the first question goes at the end of the first DM (or right after the link, if they tapped a button or wrote to you). Each next question is sent only when they answer. If they don't answer within 24 hours the conversation closes, and what they write later is not taken as an answer.": "Правила Instagram: первый вопрос идёт в конце первого сообщения (или сразу после ссылки, если человек нажал кнопку или написал вам). Каждый следующий вопрос отправляется только после ответа. Если ответа нет 24 часа, разговор закрывается, и то, что человек напишет позже, не считается ответом.",
+  "What's your name?": "Как вас зовут?",
+  "Write the question": "Напишите вопрос",
+  "Remove question": "Удалить вопрос",
+  "+ Add a question": "+ Добавить вопрос",
+  "Message after the last answer (optional)": "Сообщение после последнего ответа (необязательно)",
+  "Thank you! I'll get back to you soon 💛": "Спасибо! Скоро напишу 💛",
+  "Answers appear in Contacts and in the Excel file.": "Ответы появятся в Контактах и в файле Excel.",
+  "Answers": "Ответы",
+  "Questions": "Вопросы",
+  "Answering": "Отвечает",
+  "Completed": "Завершено",
+  "Closed after 24h": "Закрыт через 24 ч"
 }

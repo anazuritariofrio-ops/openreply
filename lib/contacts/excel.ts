@@ -16,6 +16,11 @@ export interface ContactColumnLabels {
   keywords: string;
   lastMessage: string;
   instagramUserId: string;
+  // MEJORA 2 (MEJORAS.md): campaign questions.
+  questionStatus: string;
+  statusAnswering: string;
+  statusCompleted: string;
+  statusClosed: string;
 }
 
 /**
@@ -25,6 +30,13 @@ export interface ContactColumnLabels {
  */
 export function safeCell(value: string): string {
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+/** Every distinct question text, in first-seen order. */
+export function questionColumns(contacts: Contact[]): string[] {
+  const seen = new Set<string>();
+  for (const c of contacts) for (const a of c.answers) seen.add(a.question);
+  return [...seen];
 }
 
 export async function buildContactsWorkbook(
@@ -50,9 +62,25 @@ export async function buildContactsWorkbook(
     { header: labels.keywords, key: "keywords", width: 20 },
     { header: labels.lastMessage, key: "lastMessage", width: 48 },
     { header: labels.instagramUserId, key: "instagramUserId", width: 22 },
+    { header: labels.questionStatus, key: "questionStatus", width: 22 },
+    // One column per question, in the order they were first answered.
+    ...questionColumns(contacts).map((question, index) => ({
+      header: safeCell(question),
+      key: `q${index}`,
+      width: 30,
+    })),
   ];
+  const questions = questionColumns(contacts);
+  const statusLabel = {
+    answering: labels.statusAnswering,
+    completed: labels.statusCompleted,
+    closed: labels.statusClosed,
+  };
   sheet.getRow(1).font = { bold: true };
-  sheet.autoFilter = { from: "A1", to: "L1" };
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: sheet.columns.length },
+  };
 
   for (const c of contacts) {
     sheet.addRow({
@@ -69,6 +97,18 @@ export async function buildContactsWorkbook(
       lastMessage: safeCell(c.lastMessage),
       // Stored as text: the id is longer than Excel's 15-digit number precision.
       instagramUserId: c.instagramUserId,
+      questionStatus: c.questionStatus ? statusLabel[c.questionStatus] : "",
+      ...Object.fromEntries(
+        questions.map((question, index) => [
+          `q${index}`,
+          safeCell(
+            c.answers
+              .filter((a) => a.question === question)
+              .map((a) => a.answer)
+              .join(" | ")
+          ),
+        ])
+      ),
     });
   }
 

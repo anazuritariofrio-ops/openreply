@@ -86,6 +86,7 @@ model Workspace {
   webhookEvents     WebhookEvent[]
   operationalEvents OperationalEvent[]
   serviceKeys       ServiceKey[]
+  questionConversations QuestionConversation[] // MEJORA (MEJORAS.md)
 
   @@index([ownerId])
 }
@@ -164,8 +165,61 @@ model InstagramAccount {
   dmLogs      DmLog[]
   linkClicks  LinkClick[]
   followerSnapshots FollowerSnapshot[]
+  questionConversations QuestionConversation[] // MEJORA (MEJORAS.md)
 
   @@index([workspaceId])
+}
+
+// MEJORA (MEJORAS.md): one person answering one campaign's questions.
+model QuestionConversation {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  automationId       String
+  instagramAccountId String
+  commenterId        String
+  commenterName      String?
+  // Index of the question waiting for an answer.
+  step               Int      @default(0)
+  status             QuestionConversationStatus @default(OPEN)
+  // Last time the person wrote or tapped. Past expiresAt (24h later) the
+  // conversation is closed and a new message is not taken as an answer.
+  lastActivityAt     DateTime @default(now())
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automation       Automation       @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  instagramAccount InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  answers          QuestionAnswer[]
+
+  @@unique([automationId, commenterId])
+  @@index([instagramAccountId, commenterId, status])
+  @@index([workspaceId])
+}
+
+// MEJORA (MEJORAS.md)
+model QuestionAnswer {
+  id             String   @id @default(cuid())
+  conversationId String
+  questionIndex  Int
+  question       String
+  answer         String
+  messageId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation QuestionConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, questionIndex])
+  @@index([messageId])
+}
+
+// MEJORA (MEJORAS.md)
+enum QuestionConversationStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
 }
 
 /// Daily follower total for one account. Instagram only retains ~30 days of
@@ -228,6 +282,13 @@ model Automation {
   // MEJORA (MEJORAS.md): false keeps this campaign's people out of the
   // Contacts page and its Excel export.
   saveContacts       Boolean @default(true)
+  // MEJORA (MEJORAS.md): questions asked one by one in DMs. The first goes
+  // inside the first DM (or right after the link, once the person tapped or
+  // wrote); each next one only after they answer. Unanswered for 24h = closed.
+  questionsEnabled       Boolean  @default(false)
+  questions              String[] @default([])
+  questionsThanksMessage String?
+  questionConversations  QuestionConversation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

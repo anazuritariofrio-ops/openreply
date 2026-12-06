@@ -24,6 +24,7 @@ import {
   IMPORT_ACCOUNT_KEY,
   type ImportRow,
 } from "@/lib/import-queue";
+import { MAX_QUESTION_LENGTH, MAX_QUESTIONS } from "@/lib/questions/limits"; // MEJORA (MEJORAS.md)
 
 type TriggerScope = "specific" | "any" | "next";
 type MatchMode = "specific" | "any";
@@ -51,6 +52,10 @@ interface LoadedCampaign {
   followUpEnabled: boolean;
   followUpMessage: string | null;
   followUpDelayMinutes: number | null;
+  // MEJORA (MEJORAS.md)
+  questionsEnabled?: boolean;
+  questions?: string[];
+  questionsThanksMessage?: string | null;
   publicReplyEnabled: boolean;
   publicReplyMessage: string | null;
   publicReplyMessages: string[];
@@ -187,6 +192,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [followUpEnabled, setFollowUpEnabled] = useState(false);
   const [followUpMessage, setFollowUpMessage] = useState("");
   const [followUpDelayMinutes, setFollowUpDelayMinutes] = useState(0);
+  // MEJORA (MEJORAS.md): questions asked one by one in DMs.
+  const [questionsEnabled, setQuestionsEnabled] = useState(false);
+  const [questions, setQuestions] = useState<string[]>([""]);
+  const [questionsThanksMessage, setQuestionsThanksMessage] = useState("");
 
   const [previewTab, setPreviewTab] = useState<PreviewTab>("dm");
 
@@ -297,6 +306,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setFollowUpEnabled(c.followUpEnabled ?? false);
         setFollowUpMessage(c.followUpMessage ?? "");
         setFollowUpDelayMinutes(c.followUpDelayMinutes ?? 0);
+        setQuestionsEnabled(c.questionsEnabled ?? false);
+        setQuestions(c.questions && c.questions.length > 0 ? c.questions : [""]);
+        setQuestionsThanksMessage(c.questionsThanksMessage ?? "");
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
@@ -438,6 +450,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       followUpEnabled,
       followUpMessage: followUpEnabled ? followUpMessage.trim() : "",
       followUpDelayMinutes: followUpEnabled ? followUpDelayMinutes : 0,
+      questionsEnabled,
+      questions: questions.map((q) => q.trim()).filter(Boolean),
+      questionsThanksMessage: questionsThanksMessage.trim(),
       isActive: activeValue,
     };
 
@@ -1002,6 +1017,73 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                     ? t("Sent {minutes} min after they tap through.", { minutes: followUpDelayMinutes })
                     : t("Sent right after they tap through.")}
                   {" {username}"} {t("personalizes it. Max 24 hours, to stay inside Instagram's messaging window.")}
+                </p>
+              </div>
+            )}
+          </div>
+          {/* MEJORA (MEJORAS.md): questions asked one by one. */}
+          <div className="mt-3 rounded-lg border border-border p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-foreground">
+                {t("ask questions to collect data")}
+              </span>
+              <Toggle
+                on={questionsEnabled}
+                onToggle={() => setQuestionsEnabled(!questionsEnabled)}
+              />
+            </div>
+            {questionsEnabled && (
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-muted">
+                  {t("Instagram rules: the first question goes at the end of the first DM (or right after the link, if they tapped a button or wrote to you). Each next question is sent only when they answer. If they don't answer within 24 hours the conversation closes, and what they write later is not taken as an answer.")}
+                </p>
+                {questions.map((question, index) => (
+                  <div key={index} className="flex items-start gap-2">
+                    <span className="mt-2 w-5 shrink-0 text-xs text-muted">{index + 1}.</span>
+                    <textarea
+                      value={question}
+                      onChange={(e) =>
+                        setQuestions(questions.map((q, i) => (i === index ? e.target.value : q)))
+                      }
+                      placeholder={index === 0 ? t("What's your name?") : t("Write the question")}
+                      rows={2}
+                      maxLength={MAX_QUESTION_LENGTH}
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none resize-none"
+                    />
+                    {questions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setQuestions(questions.filter((_, i) => i !== index))}
+                        className="mt-2 text-xs text-muted hover:text-foreground"
+                        aria-label={t("Remove question")}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {questions.length < MAX_QUESTIONS && (
+                  <button
+                    type="button"
+                    onClick={() => setQuestions([...questions, ""])}
+                    className="w-full rounded-lg border border-border py-2 text-sm text-muted hover:text-foreground"
+                  >
+                    {t("+ Add a question")}
+                  </button>
+                )}
+                <label className="block text-xs text-muted">
+                  {t("Message after the last answer (optional)")}
+                </label>
+                <textarea
+                  value={questionsThanksMessage}
+                  onChange={(e) => setQuestionsThanksMessage(e.target.value)}
+                  placeholder={t("Thank you! I'll get back to you soon 💛")}
+                  rows={2}
+                  maxLength={1000}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none resize-none"
+                />
+                <p className="text-xs text-muted">
+                  {"{username}"} {t("personalizes.")} {t("Answers appear in Contacts and in the Excel file.")}
                 </p>
               </div>
             )}

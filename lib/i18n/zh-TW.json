@@ -482,5 +482,19 @@
   "No contacts yet": "尚無聯絡人",
   "No contacts match your search": "沒有符合搜尋的聯絡人",
   "Everyone who commented a keyword or DMed one of your campaigns. Turn off \"save these people in Contacts\" in a campaign to leave it out.": "所有留言關鍵字或私訊你任一活動的人。在活動中關閉「將這些人儲存到聯絡人」即可排除該活動。",
-  "save these people in Contacts": "將這些人儲存到聯絡人"
+  "save these people in Contacts": "將這些人儲存到聯絡人",
+  "ask questions to collect data": "提問以收集資料",
+  "Instagram rules: the first question goes at the end of the first DM (or right after the link, if they tapped a button or wrote to you). Each next question is sent only when they answer. If they don't answer within 24 hours the conversation closes, and what they write later is not taken as an answer.": "Instagram 規則：第一個問題放在第一則私訊的結尾（若對方點了按鈕或傳訊息給你，則在連結之後）。對方回答後才會送出下一個問題。若 24 小時內未回答，對話即關閉，之後的訊息不會被當成回答。",
+  "What's your name?": "你叫什麼名字？",
+  "Write the question": "輸入問題",
+  "Remove question": "移除問題",
+  "+ Add a question": "+ 新增問題",
+  "Message after the last answer (optional)": "最後一個回答後的訊息（選填）",
+  "Thank you! I'll get back to you soon 💛": "謝謝！我很快會回覆你 💛",
+  "Answers appear in Contacts and in the Excel file.": "回答會顯示在聯絡人與 Excel 檔案中。",
+  "Answers": "回答",
+  "Questions": "問題",
+  "Answering": "回答中",
+  "Completed": "已完成",
+  "Closed after 24h": "24 小時後關閉"
 }

@@ -29,6 +29,8 @@ export interface Contact {
   instagramUserId: string;
   username: string | null;
   account: string;
+  /** Connected account (internal id), to match answers and clicks. */
+  accountId: string;
   firstSeen: Date;
   lastSeen: Date;
   interactions: number;
@@ -37,6 +39,75 @@ export interface Contact {
   keywords: string[];
   lastMessage: string;
   linkClicks: number;
+  /** Answers to campaign questions (Mejora 2), oldest campaign first. */
+  answers: ContactAnswer[];
+  /** Where the questions stand, or null if none were asked. */
+  questionStatus: QuestionStatus | null;
+}
+
+export interface ContactAnswer {
+  campaign: string;
+  question: string;
+  answer: string;
+}
+
+export type QuestionStatus = "answering" | "completed" | "closed";
+
+export interface ContactConversationRow {
+  instagramAccountId: string;
+  commenterId: string;
+  campaignName: string;
+  status: string;
+  expiresAt: Date;
+  createdAt: Date;
+  answers: { questionIndex: number; question: string; answer: string }[];
+}
+
+const STATUS_RANK: Record<QuestionStatus, number> = {
+  closed: 0,
+  completed: 1,
+  answering: 2,
+};
+
+/**
+ * MEJORA (MEJORAS.md): add each person's answers to their contact. A
+ * conversation past its 24 hours counts as closed even before the worker
+ * marks it, so the page never shows "answering" for a dead conversation.
+ */
+export function attachAnswers(
+  contacts: Contact[],
+  conversations: ContactConversationRow[],
+  now: Date = new Date()
+): Contact[] {
+  const byKey = new Map<string, ContactConversationRow[]>();
+  for (const conversation of conversations) {
+    const key = `${conversation.instagramAccountId}:${conversation.commenterId}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), conversation]);
+  }
+  return contacts.map((contact) => {
+    const key = `${contact.accountId}:${contact.instagramUserId}`;
+    const rows = (byKey.get(key) ?? []).sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime()
+    );
+    if (rows.length === 0) return contact;
+    let questionStatus: QuestionStatus | null = null;
+    const answers: ContactAnswer[] = [];
+    for (const row of rows) {
+      const status: QuestionStatus =
+        row.status === "COMPLETED"
+          ? "completed"
+          : row.status === "OPEN" && row.expiresAt > now
+            ? "answering"
+            : "closed";
+      if (!questionStatus || STATUS_RANK[status] > STATUS_RANK[questionStatus]) {
+        questionStatus = status;
+      }
+      for (const a of [...row.answers].sort((x, y) => x.questionIndex - y.questionIndex)) {
+        answers.push({ campaign: row.campaignName, question: a.question, answer: a.answer });
+      }
+    }
+    return { ...contact, answers, questionStatus };
+  });
 }
 
 /**
@@ -59,6 +130,7 @@ export function groupContacts(
         instagramUserId: row.commenterId,
         username: null,
         account: row.accountUsername,
+        accountId: row.instagramAccountId,
         firstSeen: row.createdAt,
         lastSeen: row.createdAt,
         interactions: 0,
@@ -67,6 +139,8 @@ export function groupContacts(
         keywords: [],
         lastMessage: "",
         linkClicks: 0,
+        answers: [],
+        questionStatus: null,
         lastAt: -Infinity,
       };
       byKey.set(key, contact);
@@ -103,12 +177,18 @@ export function groupContacts(
     .sort((a, b) => b.lastSeen.getTime() - a.lastSeen.getTime());
 }
 
-/** Case-insensitive match on username, campaign, keyword or last message. */
+/** Case-insensitive match on username, campaign, keyword, last message or answer. */
 export function filterContacts(contacts: Contact[], search: string): Contact[] {
   const needle = search.trim().toLowerCase().replace(/^@/, "");
   if (!needle) return contacts;
   return contacts.filter((c) =>
-    [c.username ?? "", c.lastMessage, ...c.campaigns, ...c.keywords].some((v) =>
+    [
+      c.username ?? "",
+      c.lastMessage,
+      ...c.campaigns,
+      ...c.keywords,
+      ...c.answers.map((x) => x.answer),
+    ].some((v) =>
       v.toLowerCase().includes(needle)
     )
   );
@@ -164,7 +244,7 @@ export async function loadContacts({
     if (c.recipientHash) clicksByRecipient.set(c.recipientHash, c._count._all);
   }
 
-  return groupContacts(
+  const contacts = groupContacts(
     logs.map((log) => ({
       commenterId: log.commenterId,
       commenterName: log.commenterName,
@@ -177,5 +257,27 @@ export async function loadContacts({
       campaignName: log.automation.name,
     })),
     clicksByRecipient
+  );
+
+  // MEJORA (MEJORAS.md): answers to campaign questions.
+  const conversations = await prisma.questionConversation.findMany({
+    where: {
+      workspaceId,
+      ...accountFilter,
+      automation: { saveContacts: true },
+    },
+    select: {
+      instagramAccountId: true,
+      commenterId: true,
+      status: true,
+      expiresAt: true,
+      createdAt: true,
+      automation: { select: { name: true } },
+      answers: { select: { questionIndex: true, question: true, answer: true } },
+    },
+  });
+  return attachAnswers(
+    contacts,
+    conversations.map((c) => ({ ...c, campaignName: c.automation.name }))
   );
 }

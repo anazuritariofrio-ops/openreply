@@ -54,3 +54,64 @@ datos que OpenReply ya guardaba en el registro de DMs.
 **Cómo volver a aplicarla tras actualizar OpenReply**: copiar los archivos
 nuevos, repetir los cambios marcados con `MEJORA (MEJORAS.md)`, ejecutar
 `npm install exceljs` y comprobar con `npm run typecheck` y `npm test`.
+
+---
+
+## Mejora 2 — Preguntas en cada campaña (recoger datos)
+
+**Qué hace**
+
+- En cada campaña, interruptor **"hacer preguntas para recoger datos"**. Se
+  escriben hasta 10 preguntas y, si quieres, un mensaje final de
+  agradecimiento. `{username}` pone el nombre de la persona.
+- Las respuestas salen en **Contactos** (columna "Respuestas" y el estado:
+  Respondiendo / Completadas / Cerrada a las 24 h) y en el **Excel** (una
+  columna por pregunta). El buscador también busca en las respuestas.
+
+**Normas de Instagram (cómo las respeta)**
+
+- La **primera pregunta** nunca va en un mensaje extra:
+  - si la campaña manda el enlace directamente al comentar (sin botón de
+    apertura), la pregunta va **pegada al final de ese primer DM**;
+  - si la persona pulsó un botón o escribió por DM, va justo después del
+    enlace (Instagram ya permite escribirle porque ella acaba de actuar).
+- Cada **pregunta siguiente** se envía solo como respuesta a lo que la
+  persona escribe.
+- **Cierre a las 24 horas**: si no responde en 24 h desde su última
+  respuesta o clic, la conversación se cierra. Lo que escriba después se
+  trata como un mensaje normal (no se guarda como respuesta).
+- A quien ya respondió todo no se le vuelve a preguntar. A quien dejó la
+  conversación a medias se le vuelve a empezar desde la primera pregunta la
+  próxima vez que comente o pulse el botón.
+- Mientras una conversación está abierta, lo que la persona escribe se
+  guarda como respuesta y no dispara campañas por palabra clave.
+- Si la campaña tiene "seguir para recibir el enlace" y la persona aún no
+  sigue, la primera pregunta espera a que reciba el enlace.
+
+**Archivos nuevos**
+
+- `lib/questions/conversation.ts` — abrir conversación, guardar respuestas,
+  cierre a las 24 h.
+- `lib/questions/limits.ts` — máximo 10 preguntas de 600 caracteres.
+- `prisma/migrations/20261208120000_question_conversations/migration.sql` —
+  columnas `questionsEnabled`, `questions`, `questionsThanksMessage` en
+  `Automation`, y tablas `QuestionConversation` y `QuestionAnswer`.
+- `__tests__/questions.test.ts` — pruebas.
+
+**Archivos modificados**
+
+- `prisma/schema.prisma` — campos y modelos nuevos.
+- `lib/queue/dm-worker.ts` — pregunta dentro del primer DM, después del
+  enlace (botón y DM) y respuesta a cada mensaje (`handleQuestionAnswer`,
+  `askFirstQuestion`).
+- `app/api/automations/route.ts` — acepta las preguntas.
+- `components/campaign-builder.tsx` — sección de preguntas.
+- `lib/contacts/contacts.ts`, `lib/contacts/excel.ts`,
+  `app/api/contacts/export/route.ts`, `app/(dashboard)/contacts/page.tsx` —
+  respuestas en Contactos y Excel.
+- `lib/i18n/*.json` — textos nuevos.
+- `__tests__/dm-worker.test.ts`, `__tests__/contacts.test.ts` — pruebas.
+
+**Importante al actualizar OpenReply**: el worker de Oracle también usa esta
+mejora (es quien manda las preguntas), así que después de reaplicarla hay que
+reiniciarlo, no solo Vercel.

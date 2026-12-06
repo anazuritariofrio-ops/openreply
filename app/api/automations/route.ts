@@ -19,10 +19,18 @@ import {
   canManageWorkspace,
   getCurrentWorkspaceContext,
 } from "@/lib/workspace-access";
+import { MAX_QUESTION_LENGTH, MAX_QUESTIONS } from "@/lib/questions/limits";
 
 // This list is read-your-writes (created/imported campaigns must show up
 // immediately), so never cache it at the route or CDN layer.
 export const dynamic = "force-dynamic";
+
+// MEJORA (MEJORAS.md): blank lines are dropped; each question stays short
+// enough to fit inside one Instagram message with the campaign text.
+const questionsSchema = z
+  .array(z.string().max(MAX_QUESTION_LENGTH))
+  .max(MAX_QUESTIONS)
+  .transform((list) => list.map((q) => q.trim()).filter(Boolean));
 
 const createAutomationSchema = z
   .object({
@@ -38,6 +46,10 @@ const createAutomationSchema = z
     dmTriggerEnabled: z.boolean().optional().default(false),
     // MEJORA (MEJORAS.md): include this campaign's people in Contacts.
     saveContacts: z.boolean().optional().default(true),
+    // MEJORA (MEJORAS.md): questions asked one by one in DMs.
+    questionsEnabled: z.boolean().optional().default(false),
+    questions: questionsSchema.optional().default([]),
+    questionsThanksMessage: z.string().max(1000).optional().nullable(),
     dmMessage: z.string().min(1).max(1000),
     openingDmEnabled: z.boolean().optional().default(false),
     openingDmMessage: z.string().max(1000).optional().nullable(),
@@ -103,6 +115,9 @@ const updateAutomationSchema = z.object({
   matchAnyWord: z.boolean().optional(),
   dmTriggerEnabled: z.boolean().optional(),
   saveContacts: z.boolean().optional(),
+  questionsEnabled: z.boolean().optional(),
+  questions: questionsSchema.optional(),
+  questionsThanksMessage: z.string().max(1000).optional().nullable(),
   dmMessage: z.string().min(1).max(1000).optional(),
   openingDmEnabled: z.boolean().optional(),
   openingDmMessage: z.string().max(1000).optional().nullable(),
@@ -388,6 +403,9 @@ export async function POST(request: NextRequest) {
       matchAnyWord,
       dmTriggerEnabled: parsed.data.dmTriggerEnabled,
       saveContacts: parsed.data.saveContacts,
+      questionsEnabled: parsed.data.questionsEnabled,
+      questions: parsed.data.questions,
+      questionsThanksMessage: parsed.data.questionsThanksMessage?.trim() || null,
       dmMessage: parsed.data.dmMessage,
       openingDmEnabled,
       openingDmMessage: openingDmEnabled

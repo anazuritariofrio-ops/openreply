@@ -7,7 +7,13 @@ vi.mock("@/lib/tracking/server", () => ({
   hashRecipientId: (id: string) => `h:${id}`,
 }));
 
-import { groupContacts, filterContacts, type ContactLogRow } from "../lib/contacts/contacts";
+import {
+  groupContacts,
+  filterContacts,
+  attachAnswers,
+  type ContactLogRow,
+  type ContactConversationRow,
+} from "../lib/contacts/contacts";
 import { safeCell, buildContactsWorkbook } from "../lib/contacts/excel";
 
 function row(over: Partial<ContactLogRow>): ContactLogRow {
@@ -88,6 +94,8 @@ describe("Excel export", () => {
       lastSeen: "Última", interactions: "Interacciones", messagesSent: "DMs",
       linkClicks: "Clics", campaigns: "Campañas", keywords: "Palabras",
       lastMessage: "Mensaje", instagramUserId: "ID",
+      questionStatus: "Preguntas", statusAnswering: "Respondiendo",
+      statusCompleted: "Completadas", statusClosed: "Cerrada",
     };
     const file = await buildContactsWorkbook(contacts, labels);
     const wb = new ExcelJS.Workbook();
@@ -97,5 +105,78 @@ describe("Excel export", () => {
     expect(sheet.getRow(1).getCell(1).value).toBe("Usuario");
     expect(sheet.getRow(2).getCell(1).value).toBe("@maria");
     expect(sheet.getRow(2).getCell(11).value).toBe("'=1+1");
+  });
+});
+
+describe("attachAnswers (Mejora 2)", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  function conv(over: Partial<ContactConversationRow>): ContactConversationRow {
+    return {
+      instagramAccountId: "acc1",
+      commenterId: "u1",
+      campaignName: "Curso",
+      status: "OPEN",
+      expiresAt: new Date("2026-12-09T00:00:00Z"),
+      createdAt: new Date("2026-12-08T10:00:00Z"),
+      answers: [],
+      ...over,
+    };
+  }
+
+  it("adds answers in question order and the status", () => {
+    const [c] = attachAnswers(
+      groupContacts([row({})]),
+      [conv({ status: "COMPLETED", answers: [
+        { questionIndex: 1, question: "Ciudad?", answer: "Quito" },
+        { questionIndex: 0, question: "Nombre?", answer: "Maria" },
+      ] })],
+      now
+    );
+    expect(c.answers.map((a) => a.answer)).toEqual(["Maria", "Quito"]);
+    expect(c.questionStatus).toBe("completed");
+  });
+
+  it("shows an open conversation past 24 hours as closed", () => {
+    const [c] = attachAnswers(
+      groupContacts([row({})]),
+      [conv({ expiresAt: new Date("2026-12-08T11:00:00Z") })],
+      now
+    );
+    expect(c.questionStatus).toBe("closed");
+  });
+
+  it("does not mix people or accounts", () => {
+    const [c] = attachAnswers(
+      groupContacts([row({})]),
+      [conv({ commenterId: "u2" }), conv({ instagramAccountId: "acc2" })],
+      now
+    );
+    expect(c.questionStatus).toBeNull();
+    expect(c.answers).toEqual([]);
+  });
+
+  it("finds a contact by an answer and exports one column per question", async () => {
+    const contacts = attachAnswers(
+      groupContacts([row({}), row({ commenterId: "u2", commenterName: "pedro" })]),
+      [conv({ answers: [{ questionIndex: 0, question: "Ciudad?", answer: "Cuenca" }] })],
+      now
+    );
+    expect(filterContacts(contacts, "cuenca").map((c) => c.username)).toEqual(["maria"]);
+
+    const file = await buildContactsWorkbook(contacts, {
+      username: "U", profile: "P", account: "A", firstSeen: "F", lastSeen: "L",
+      interactions: "I", messagesSent: "D", linkClicks: "C", campaigns: "Ca",
+      keywords: "K", lastMessage: "M", instagramUserId: "ID",
+      questionStatus: "Preguntas", statusAnswering: "Respondiendo",
+      statusCompleted: "Completadas", statusClosed: "Cerrada",
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(file as unknown as ArrayBuffer);
+    const sheet = wb.getWorksheet("Contactos")!;
+    expect(sheet.getRow(1).getCell(13).value).toBe("Preguntas");
+    expect(sheet.getRow(1).getCell(14).value).toBe("Ciudad?");
+    const maria = [2, 3].map((r) => sheet.getRow(r)).find((r) => r.getCell(1).value === "@maria")!;
+    expect(maria.getCell(13).value).toBe("Respondiendo");
+    expect(maria.getCell(14).value).toBe("Cuenca");
   });
 });
