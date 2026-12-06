@@ -468,5 +468,19 @@
   "{name} Campaign Report": "Informe de la campaña {name}",
   "{type} post": "Publicación {type}",
   "”": "”",
-  "← Campaigns": "← Campañas"
+  "← Campaigns": "← Campañas",
+  "Contacts": "Contactos",
+  "Username": "Usuario",
+  "Profile": "Perfil",
+  "First interaction": "Primera interacción",
+  "Last interaction": "Última interacción",
+  "Interactions": "Interacciones",
+  "Last message": "Último mensaje",
+  "Instagram user ID": "ID de usuario de Instagram",
+  "Download Excel": "Descargar Excel",
+  "Search by username, campaign, keyword or message": "Busca por usuario, campaña, palabra clave o mensaje",
+  "No contacts yet": "Todavía no hay contactos",
+  "No contacts match your search": "Ningún contacto coincide con tu búsqueda",
+  "Everyone who commented a keyword or DMed one of your campaigns. Turn off \"save these people in Contacts\" in a campaign to leave it out.": "Todas las personas que comentaron una palabra clave o escribieron por DM a una de tus campañas. Desactiva \"guardar a estas personas en Contactos\" en una campaña para dejarla fuera.",
+  "save these people in Contacts": "guardar a estas personas en Contactos"
 }

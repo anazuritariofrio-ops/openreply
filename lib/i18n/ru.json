@@ -468,5 +468,19 @@
   "{name} Campaign Report": "Отчёт по кампании «{name}»",
   "{type} post": "Пост {type}",
   "”": "»",
-  "← Campaigns": "← Кампании"
+  "← Campaigns": "← Кампании",
+  "Contacts": "Контакты",
+  "Username": "Имя пользователя",
+  "Profile": "Профиль",
+  "First interaction": "Первое взаимодействие",
+  "Last interaction": "Последнее взаимодействие",
+  "Interactions": "Взаимодействия",
+  "Last message": "Последнее сообщение",
+  "Instagram user ID": "ID пользователя Instagram",
+  "Download Excel": "Скачать Excel",
+  "Search by username, campaign, keyword or message": "Поиск по имени, кампании, ключевому слову или сообщению",
+  "No contacts yet": "Контактов пока нет",
+  "No contacts match your search": "Нет контактов по вашему запросу",
+  "Everyone who commented a keyword or DMed one of your campaigns. Turn off \"save these people in Contacts\" in a campaign to leave it out.": "Все, кто оставил ключевое слово в комментарии или написал в директ одной из ваших кампаний. Отключите «сохранять этих людей в Контактах» в кампании, чтобы исключить её.",
+  "save these people in Contacts": "сохранять этих людей в Контактах"
 }

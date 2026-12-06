@@ -1,0 +1,1 @@
+ALTER TABLE "Automation" ADD COLUMN "saveContacts" BOOLEAN NOT NULL DEFAULT true;

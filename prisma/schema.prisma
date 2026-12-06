@@ -225,6 +225,9 @@ model Automation {
   wholeWordMatch Boolean @default(true)
   reportShareSlug    String? @unique
   reportShareEnabled Boolean @default(true)
+  // MEJORA (MEJORAS.md): false keeps this campaign's people out of the
+  // Contacts page and its Excel export.
+  saveContacts       Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
